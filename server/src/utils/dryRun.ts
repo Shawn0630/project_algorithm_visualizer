@@ -21,7 +21,7 @@ export interface DryRunResult {
   error?: string,
 }
 
-const PY_LIBRARY_DIR = path.resolve(__dirname, '..', '..', '..', 'tracers.py', 'src');
+export const PY_LIBRARY_DIR = path.resolve(__dirname, '..', '..', '..', 'tracers.py', 'src');
 const JS_UMD_PATH = path.resolve(__dirname, '..', 'tracers', 'js', 'algorithm-visualizer.umd.js');
 
 const NO_VISUALIZATION = {

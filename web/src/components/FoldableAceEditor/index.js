@@ -13,6 +13,7 @@ import 'brace/ext/searchbox';
 import { actions } from 'reducers';
 import { extension } from 'common/util';
 import { tracerFoldEnabled, tracerFoldRanges, TRACER_FOLD_EVENT } from 'common/tracerFold';
+import { setupCodeCompletion } from './codeCompletion';
 
 const { Range } = ace.acequire('ace/range');
 
@@ -36,9 +37,23 @@ class FoldableAceEditor extends AceEditor {
     };
     window.addEventListener(TRACER_FOLD_EVENT, this.handleTracerFoldPref);
     if (tracerFoldEnabled()) this.applyTracerFolds();
+
+    // Codepad completion (Jedi popup + inline ghost, see
+    // ./codeCompletion): the editor instance outlives file switches,
+    // so the language is read from the current file on every call.
+    if (this.editor) {
+      this.codeCompletionTeardown = setupCodeCompletion(this.editor, () => {
+        const file = this.props.current && this.props.current.editingFile;
+        return file ? extension(file.name) : '';
+      });
+    }
   }
 
   componentWillUnmount() {
+    if (this.codeCompletionTeardown) {
+      this.codeCompletionTeardown();
+      this.codeCompletionTeardown = null;
+    }
     if (this.handleTracerFoldPref) window.removeEventListener(TRACER_FOLD_EVENT, this.handleTracerFoldPref);
     if (super.componentWillUnmount) super.componentWillUnmount();
   }

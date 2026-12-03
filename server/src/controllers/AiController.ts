@@ -302,7 +302,7 @@ export function parseReply(content: string): { code: string, explanation: string
 // inline chain for now. Throws an Error carrying .status (503
 // unconfigured / 502 upstream) and a composed .message in the same
 // style the assistant returns.
-export async function callLlm(messages: object[], requestedModel: string | null): Promise<{ content: string, usedModel: string, totalAttempts: number }> {
+export async function callLlm(messages: object[], requestedModel: string | null, opts: { timeoutMs?: number, singleAttempt?: boolean } = {}): Promise<{ content: string, usedModel: string, totalAttempts: number }> {
   const baseUrl = process.env.LLM_BASE_URL;
   const apiKey = process.env['LLM_API' + '_KEY'];
   const primaryModel = requestedModel || process.env.LLM_MODEL;
@@ -311,7 +311,7 @@ export async function callLlm(messages: object[], requestedModel: string | null)
     error.status = 503;
     throw error;
   }
-  const timeoutMs = Number(process.env.LLM_TIMEOUT_MS) || 180000;
+  const timeoutMs = opts.timeoutMs || Number(process.env.LLM_TIMEOUT_MS) || 180000;
   const FAST_DELAYS = [2000, 5000, 10000];
   const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
   let totalAttempts = 0;
@@ -337,6 +337,9 @@ export async function callLlm(messages: object[], requestedModel: string | null)
         const content = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
         return typeof content === 'string' ? content : null;
       } catch (error) {
+        // singleAttempt (the inline ghost) wants one fast try and no
+        // retries or model fallback — a miss just means no suggestion.
+        if (opts.singleAttempt) throw error;
         const status = error && error.response && error.response.status;
         const isTimeout = !!(error && (error.code === 'ECONNABORTED' || /timeout/i.test(String(error.message || ''))));
         if (isTimeout) {
@@ -365,6 +368,7 @@ export async function callLlm(messages: object[], requestedModel: string | null)
     try {
       content = await callModel(primaryModel!);
     } catch (error) {
+      if (opts.singleAttempt) throw error;
       const fallbackModel = process.env.LLM_MODEL_FALLBACK;
       if (fallbackModel && fallbackModel !== primaryModel && isRetryableFailure(error)) {
         usedModel = fallbackModel;

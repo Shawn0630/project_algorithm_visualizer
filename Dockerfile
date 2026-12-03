@@ -31,11 +31,12 @@ RUN npm install --no-audit --no-fund
 # ---------- Stage 3: runtime ----------
 FROM node:20-bookworm-slim
 # python3 is for the Python tracer / Python test runs inside the
-# container; the headless JDK compiles and runs the Java tracer
-# library, so Java visualizations work here too. C++ pads still
+# container; python3-jedi powers the codepad's popup completion
+# (POST /api/complete); the headless JDK compiles and runs the Java
+# tracer library, so Java visualizations work here too. C++ pads still
 # need a Docker daemon, so they keep reporting their "not
 # available" message in this image; the native install covers them.
-RUN apt-get update && apt-get install -y --no-install-recommends python3 default-jdk-headless \
+RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-jedi default-jdk-headless \
   && rm -rf /var/lib/apt/lists/*
 WORKDIR /app/server
 COPY server/package.json server/package-lock.json ./

@@ -1,5 +1,6 @@
 export { AdminController } from './AdminController';
 export { AiController } from './AiController';
+export { CompletionController } from './CompletionController';
 export { CodeCacheController } from './CodeCacheController';
 export { PadTestsController } from './PadTestsController';
 export { PadChatsController } from './PadChatsController';
