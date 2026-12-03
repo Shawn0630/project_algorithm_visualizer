@@ -192,15 +192,15 @@ const TEST_QUICK_ACTIONS = [
 // page's documents (the problem statement) as context.
 const MD_QUICK_ACTIONS = [
   {
-    label: 'Summarize the problem',
+    label: '总结问题',
     instruction: 'Add a summary section to this note covering the problem statement from the page context: what is being asked, the input and output, the key constraints, and one worked example. Keep everything already in the note and return the complete file.',
   },
   {
-    label: 'Draft the approach',
+    label: '起草思路',
     instruction: 'Add an approach section to this note: the key observation, the algorithm and data structure to use, why it works, and the time and space complexity, all based on the problem statement in the page context. Keep everything already in the note and return the complete file.',
   },
   {
-    label: 'Improve this note',
+    label: '改进这篇笔记',
     instruction: 'Improve this note: fix the Markdown formatting, organize it under clear headings, tighten the wording, and keep every fact, example and code snippet. Return the complete file.',
   },
 ];
@@ -1199,7 +1199,7 @@ class AiAssistant extends React.Component {
               <div className={styles.row}>
                 <input className={styles.input} type="text" value={instruction} disabled={!isCode && !isMd}
                        placeholder={isMd
-                         ? 'Tell the AI what to do with this note, e.g. add a summary of the problem'
+                         ? '告诉 AI 要对这篇笔记做什么，例如给问题加一段总结'
                          : 'Tell the AI what to do with this code, e.g. turn bubble sort into quicksort'}
                        onChange={e => this.setState({ instruction: e.target.value })}
                        onPaste={e => this.handleComposerPaste(e, 'code')}
