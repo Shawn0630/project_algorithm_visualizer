@@ -192,15 +192,15 @@ const TEST_QUICK_ACTIONS = [
 // page's documents (the problem statement) as context.
 const MD_QUICK_ACTIONS = [
   {
-    label: '总结问题',
+    label: 'Summarize the problem',
     instruction: 'Add a summary section to this note covering the problem statement from the page context: what is being asked, the input and output, the key constraints, and one worked example. Keep everything already in the note and return the complete file.',
   },
   {
-    label: '起草思路',
+    label: 'Draft the approach',
     instruction: 'Add an approach section to this note: the key observation, the algorithm and data structure to use, why it works, and the time and space complexity, all based on the problem statement in the page context. Keep everything already in the note and return the complete file.',
   },
   {
-    label: '改进这篇笔记',
+    label: 'Improve this note',
     instruction: 'Improve this note: fix the Markdown formatting, organize it under clear headings, tighten the wording, and keep every fact, example and code snippet. Return the complete file.',
   },
 ];
@@ -319,19 +319,20 @@ class AiAssistant extends React.Component {
     if (!this.state.showTrace || !trace) return null;
     const steps = Array.isArray(trace.steps) ? trace.steps : [];
     const marks = { ok: '✓', skipped: '–', triggered: '⚠', error: '✗', info: 'ℹ' };
+    const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
     return (
       <details className={styles.trace}>
         <summary>
-          过程 · {trace.model || '未知模型'}{trace.usedFallback ? '（备用模型）' : ''}
+          Process · {trace.model || 'Unknown model'}{trace.usedFallback ? ' (fallback model)' : ''}
           {typeof trace.durationMs === 'number' ? ` · ${(trace.durationMs / 1000).toFixed(1)}s` : ''}
-          {typeof trace.attempts === 'number' ? ` · ${trace.attempts} 次尝试${trace.retries ? ` · ${trace.retries} 次重试` : ''}` : ''}
+          {typeof trace.attempts === 'number' ? ` · ${plural(trace.attempts, 'attempt', 'attempts')}${trace.retries ? ` · ${plural(trace.retries, 'retry', 'retries')}` : ''}` : ''}
         </summary>
         <div className={styles.trace_steps}>
           {
             steps.map((step, i) => (
               <div key={i} className={styles.trace_step}>
                 <span className={styles.trace_step_name}>{marks[step.status] || '·'} {step.name}</span>
-                {typeof step.attempts === 'number' ? <span className={styles.trace_step_meta}>{step.attempts} 次尝试</span> : null}
+                {typeof step.attempts === 'number' ? <span className={styles.trace_step_meta}>{plural(step.attempts, 'attempt', 'attempts')}</span> : null}
                 {typeof step.durationMs === 'number' ? <span className={styles.trace_step_meta}>{step.durationMs}ms</span> : null}
                 {step.detail ? <div className={styles.trace_detail}>{step.detail}</div> : null}
               </div>
@@ -341,11 +342,11 @@ class AiAssistant extends React.Component {
         {
           Array.isArray(trace.messages) && trace.messages.length ? (
             <details className={styles.trace_sub}>
-              <summary>发送给模型的提示词（{trace.messages.length} 条消息）</summary>
+              <summary>Prompt sent to the model ({trace.messages.length} messages)</summary>
               {
                 trace.messages.map((message, i) => (
                   <div key={i} className={styles.trace_msg}>
-                    <div className={styles.trace_role}>{{user: '用户', system: '系统', model: '模型', assistant: '模型'}[message.role] || message.role}</div>
+                    <div className={styles.trace_role}>{{user: 'User', system: 'System', model: 'Model', assistant: 'Model'}[message.role] || message.role}</div>
                     <pre className={styles.code}>{typeof message.content === 'string' ? message.content : JSON.stringify(message.content, null, 1)}</pre>
                   </div>
                 ))
@@ -356,12 +357,12 @@ class AiAssistant extends React.Component {
         {
           trace.rawResponse ? (
             <details className={styles.trace_sub}>
-              <summary>模型原始回复</summary>
+              <summary>Model's raw reply</summary>
               <pre className={styles.code}>{trace.rawResponse}</pre>
             </details>
           ) : null
         }
-        {trace.slimmed ? <div className={styles.trace_detail}>（较早的回复——为节省存储空间，其提示词与原始回复已被删除；上方步骤完整。）</div> : null}
+        {trace.slimmed ? <div className={styles.trace_detail}>(An earlier reply — its prompt and raw reply were removed to save storage; the steps above are complete.)</div> : null}
       </details>
     );
   }
@@ -874,7 +875,7 @@ class AiAssistant extends React.Component {
                   message.cases ? (
                     <div className={styles.test_card}>
                       <div className={styles.test_card_title}>
-                        {message.cases.length} 个测试用例 - {message.mode === 'replace' ? '替换面板列表' : '添加到面板列表'}
+                        {message.cases.length} test cases - {message.mode === 'replace' ? 'Replace panel list' : 'Add to panel list'}
                       </div>
                       {
                         message.cases.map((tc, j) => (
@@ -975,12 +976,12 @@ class AiAssistant extends React.Component {
         {
           pending.syntax ? (
             pending.syntax.ok ? (
-              <div className={styles.syntax_ok}>✓ 语法检查通过</div>
+              <div className={styles.syntax_ok}>✓ Syntax check passed</div>
             ) : (
               <div className={styles.syntax_bad}>
-                <div>⚠ 语法检查未通过——应用前请检查，或让 AI 修复：</div>
+                <div>⚠ Syntax check failed — review before applying, or let AI fix it:</div>
                 <pre className={styles.code}>{pending.syntax.error}</pre>
-                <button className={styles.chip} onClick={() => this.sendFixSyntax()}>用 AI 修复</button>
+                <button className={styles.chip} onClick={() => this.sendFixSyntax()}>Fix with AI</button>
               </div>
             )
           ) : null
@@ -1091,9 +1092,9 @@ class AiAssistant extends React.Component {
         <div className={styles.trace_toggle_row}>
           <label className={styles.trace_toggle}>
             <input type="checkbox" checked={this.state.showTrace} onChange={() => this.toggleTrace()}/>
-            显示 AI 过程
+            Show AI process
           </label>
-          <span className={styles.trace_toggle_hint}>每条回复下方显示模型、提示词、原始回复与流程步骤</span>
+          <span className={styles.trace_toggle_hint}>Show the model, prompt, raw reply and steps under each reply</span>
         </div>
         <div className={styles.tab_row}>
           {
@@ -1199,7 +1200,7 @@ class AiAssistant extends React.Component {
               <div className={styles.row}>
                 <input className={styles.input} type="text" value={instruction} disabled={!isCode && !isMd}
                        placeholder={isMd
-                         ? '告诉 AI 要对这篇笔记做什么，例如给问题加一段总结'
+                         ? 'Tell the AI what to do with this note, e.g. add a summary of the problem'
                          : 'Tell the AI what to do with this code, e.g. turn bubble sort into quicksort'}
                        onChange={e => this.setState({ instruction: e.target.value })}
                        onPaste={e => this.handleComposerPaste(e, 'code')}

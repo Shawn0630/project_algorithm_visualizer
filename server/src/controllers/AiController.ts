@@ -141,7 +141,7 @@ function markdownSystemPrompt() {
 function systemPrompt(ext: string) {  return [
     'You are the coding assistant inside Algorithm Visualizer, an app that animates algorithms from code.',
     'You receive one source file and an instruction. Do the work and answer with ONLY a JSON object:',
-    '{"code": "<the COMPLETE revised file content>", "explanation": "<short explanation in English>"}',
+    '{"code": "<the COMPLETE revised file content>", "explanation": "<short explanation, in the language the user writes in>"}',
     'Every reply ALWAYS carries both parts: the natural-language explanation AND the complete source code of the file after your changes, written in the same language as the input file. The UI renders a diff from your code against the current file, so completeness is a hard requirement, not a style preference.',
     'Rules:',
     '- code must be the entire file, ready to replace the old one - never a diff, never a snippet, never wrapped in markdown fences (the JSON carries it).',
@@ -388,11 +388,11 @@ export async function callLlm(messages: object[], requestedModel: string | null,
     const data = error && error.response && error.response.data;
     const upstream = (data && data.error && data.error.message)
       || (data && typeof data.message === 'string' && data.message)
-      || (status === 503 ? '服务方报告模型过载（503，需求过高）' : null);
+      || (status === 503 ? 'The provider reports model overload (503, demand too high)' : null);
     const hint = status === 404
-      ? `——模型 "${usedModel}" 未找到（404）：id 错误或该 API key 无权使用；管理后台 → AI 调用记录 → "列出我的 key 可用的模型" 可查看准确的 id`
+      ? `— Model "${usedModel}" not found (404): bad id, or this API key has no access to it; Admin → AI call log → "List models my key can use" shows the exact id`
       : '';
-    const wrapped: any = new Error(`调用模型失败：${upstream || (error && error.message) || '未知错误'}${hint}${totalAttempts > 1 ? `（已尝试 ${totalAttempts} 次）` : ''}`);
+    const wrapped: any = new Error(`Model call failed: ${upstream || (error && error.message) || 'unknown error'}${hint}${totalAttempts > 1 ? ` (tried ${totalAttempts} times)` : ''}`);
     wrapped.status = (error && error.status) || 502;
     wrapped.totalAttempts = totalAttempts;
     wrapped.usedModel = usedModel;
@@ -694,27 +694,27 @@ export class AiController extends Controller {  constructor(server: Server) {
         : { role: 'user', content: instruction.trim().slice(0, 8000) },
     ];
     const traceSteps: AiTraceStep[] = [{
-      name: '组织提示词',
+      name: 'Assemble prompt',
       status: 'ok',
-      detail: `测试用例对话：系统提示词 + 题目上下文（${Array.isArray(currentCases) ? currentCases.length : 0} 个当前用例）+ ${turns.length} 轮历史${images.length ? ` + ${images.length} 张图片` : ''}，语言 ${String(language || 'js')}`,
+      detail: `Test-case chat: system prompt + problem context (${Array.isArray(currentCases) ? currentCases.length : 0} current cases) + ${turns.length} rounds of history${images.length ? ` + ${images.length} images` : ''}, language ${String(language || 'js')}`,
     }];
     try {
       sentMessages = messages;
       const { content, usedModel, totalAttempts } = await callLlm(messages, requestedModel);
       const primaryForTrace = requestedModel || process.env.LLM_MODEL || null;
       traceSteps.push({
-        name: '调用模型',
+        name: 'Call model',
         status: 'ok',
         attempts: totalAttempts,
-        detail: `模型 ${usedModel}${usedModel !== primaryForTrace ? `（备用模型，主模型是 ${primaryForTrace}）` : ''}${totalAttempts > 1 ? `，调用内重试 ${totalAttempts - 1} 次` : ''}，返回 ${content.length} 字符`,
+        detail: `Model ${usedModel}${usedModel !== primaryForTrace ? ` (fallback model, primary is ${primaryForTrace})` : ''}${totalAttempts > 1 ? `, retried ${totalAttempts - 1} times in-call` : ''}, returned ${content.length} chars`,
       });
       const parsed = parseTestChatReply(content);
       traceSteps.push({
-        name: '解析回复',
+        name: 'Parse reply',
         status: parsed ? 'ok' : 'triggered',
         detail: parsed
-          ? (parsed.cases ? `${parsed.cases.length} 个用例，模式 ${parsed.mode}` : '仅消息，用例无变化')
-          : '回复不是预期的 JSON——作为纯消息返回，用例无变化',
+          ? (parsed.cases ? `${parsed.cases.length} cases, mode ${parsed.mode}` : 'Message only, cases unchanged')
+          : 'Reply was not the expected JSON — returned as a plain message, cases unchanged',
       });
       const reply = parsed || { message: stripFence(content).trim() || '(empty reply)', entry: '', mode: 'append' as const, cases: null };
       const finalEntry = reply.entry || (typeof entry === 'string' ? entry.trim() : '');
@@ -899,7 +899,7 @@ export class AiController extends Controller {  constructor(server: Server) {
           status: 'ok',
           attempts: totalAttempts - attemptsBefore,
           durationMs: Date.now() - roundStartedAt,
-          detail: `模型 ${modelName}${totalAttempts - attemptsBefore > 1 ? `（内部重试 ${totalAttempts - attemptsBefore - 1} 次）` : ''}${result === null ? '——空回复或无法识别的回复' : `，返回 ${result.length} 字符`}`,
+          detail: `Model ${modelName}${totalAttempts - attemptsBefore > 1 ? ` (retried ${totalAttempts - attemptsBefore - 1} times internally)` : ''}${result === null ? ' — empty or unrecognized reply' : `, returned ${result.length} chars`}`,
         });
         return result;
       } catch (error) {
@@ -937,9 +937,9 @@ export class AiController extends Controller {  constructor(server: Server) {
           : {role: 'user', content: userText},
       ];
       traceSteps.push({
-        name: '组织提示词',
+        name: 'Assemble prompt',
         status: 'ok',
-        detail: `${messages.length} 条消息（系统提示词${contextNote ? ' + 窗口上下文' : ''}${readmeNote ? ' + 页面文档' : ''} + ${turns.length} 轮历史 + 用户提问${images.length ? ` + ${images.length} 张图片` : ''}），语言 ${String(language || 'js')}${isMarkdown ? '，markdown 笔记模式（跳过代码检查）' : ''}`,
+        detail: `${messages.length} messages (system prompt${contextNote ? ' + window context' : ''}${readmeNote ? ' + page docs' : ''} + ${turns.length} rounds of history + user question${images.length ? ` + ${images.length} images` : ''}), language ${String(language || 'js')}${isMarkdown ? ', markdown note mode (code checks skipped)' : ''}`,
       });
       // Primary model first; if it stays overloaded / unreachable
       // through its whole retry chain and a fallback model is
@@ -948,17 +948,17 @@ export class AiController extends Controller {  constructor(server: Server) {
       const fallbackModel = process.env.LLM_MODEL_FALLBACK;
       let content: string | null;
       try {
-        content = await callTraced('调用模型（主模型）', messages, primaryModel!);
+        content = await callTraced('Call model (primary)', messages, primaryModel!);
       } catch (error) {
         if (fallbackModel && fallbackModel !== primaryModel && isRetryableFailure(error)) {
           fallbackUsed = true;
           usedModel = fallbackModel;
           traceSteps.push({
-            name: '备用模型',
+            name: 'Fallback model',
             status: 'triggered',
-            detail: `主模型 ${primaryModel} 遇到可重试错误——切换到 LLM_MODEL_FALLBACK ${fallbackModel}`,
+            detail: `Primary model ${primaryModel} hit a retryable error — switching to LLM_MODEL_FALLBACK ${fallbackModel}`,
           });
-          content = await callTraced('调用模型（备用模型）', messages, fallbackModel);
+          content = await callTraced('Call model (fallback)', messages, fallbackModel);
         } else {
           throw error;
         }
@@ -969,9 +969,9 @@ export class AiController extends Controller {  constructor(server: Server) {
       }
       let reply = parseReply(content);
       traceSteps.push({
-        name: '解析回复',
+        name: 'Parse reply',
         status: 'ok',
-        detail: `代码 ${reply.code.length} 字符，解释 ${reply.explanation.length} 字符${reply.testCases ? `，${reply.testCases.length} 个测试用例` : ''}`,
+        detail: `Code ${reply.code.length} chars, explanation ${reply.explanation.length} chars${reply.testCases ? `, ${reply.testCases.length} test cases` : ''}`,
       });
       // Completeness enforcement: if the reply looks elided (the diff
       // UI would treat missing regions as deletions), demand the full
@@ -982,7 +982,7 @@ export class AiController extends Controller {  constructor(server: Server) {
       const elisionTriggered = partialSuspected;
       if (partialSuspected) {
         elidedFirstAttempt = content;
-        const retryContent = await callTraced('调用模型（完整性修复）', [
+        const retryContent = await callTraced('Call model (completeness fix)', [
           ...messages,
           {role: 'assistant', content},
           {
@@ -998,10 +998,10 @@ export class AiController extends Controller {  constructor(server: Server) {
         }
       }
       traceSteps.push(isMarkdown
-        ? {name: '完整性（省略）检查', status: 'skipped', detail: 'markdown 笔记模式——正文不做省略检查'}
+        ? {name: 'Completeness (elision) check', status: 'skipped', detail: 'Markdown note mode — no elision check on the body'}
         : elisionTriggered
-          ? {name: '完整性（省略）检查', status: 'triggered', detail: `首次回复疑似省略——已发送一轮完整性修复；重发后${partialSuspected ? '仍疑似省略（已标记为不完整）' : '已通过检查'}`}
-          : {name: '完整性（省略）检查', status: 'ok', detail: '回复没有省略'});
+          ? {name: 'Completeness (elision) check', status: 'triggered', detail: `First reply looked elided — sent one completeness-fix round; after resend ${partialSuspected ? 'still looks elided (marked incomplete)' : 'passed the check'}`}
+          : {name: 'Completeness (elision) check', status: 'ok', detail: 'Reply has no elision'});
       let changed = reply.code !== code;
       // Hallucinated-library guard: if the proposal imports or
       // calls a visualization API that does not exist in this app
@@ -1012,7 +1012,7 @@ export class AiController extends Controller {  constructor(server: Server) {
       let hallucinatedLib = changed && !isMarkdown ? findHallucinatedLib(reply.code) : null;
       const hallucinationTriggered = hallucinatedLib;
       if (hallucinatedLib) {
-        const retryContent = await callTraced('调用模型（虚构库名修复）', [
+        const retryContent = await callTraced('Call model (hallucinated-library fix)', [
           ...messages,
           {role: 'assistant', content},
           {
@@ -1034,10 +1034,10 @@ export class AiController extends Controller {  constructor(server: Server) {
         }
       }
       traceSteps.push(isMarkdown
-        ? {name: '虚构库名检查', status: 'skipped', detail: 'markdown 笔记模式'}
+        ? {name: 'Hallucinated-library check', status: 'skipped', detail: 'Markdown note mode'}
         : hallucinationTriggered
-          ? {name: '虚构库名检查', status: 'triggered', detail: `回复用到了 ${hallucinationTriggered}——已发送一轮修复；${hallucinatedLib ? `仍存在（${hallucinatedLib}），回复已附警告` : '重写后的回复没有问题'}`}
-          : {name: '虚构库名检查', status: 'ok', detail: '未发现虚构的库或方法'});
+          ? {name: 'Hallucinated-library check', status: 'triggered', detail: `Reply used ${hallucinationTriggered} — sent one fix round; ${hallucinatedLib ? `still present (${hallucinatedLib}), reply carries a warning` : 'rewritten reply is fine'}`}
+          : {name: 'Hallucinated-library check', status: 'ok', detail: 'No hallucinated libraries or methods found'});
       // Static API-surface validation: the tracer reference is in
       // the prompt, yet models still misuse it in ways that
       // compile and run - Array2DTracer's 4-argument select on an
@@ -1056,7 +1056,7 @@ export class AiController extends Controller {  constructor(server: Server) {
         let violations = await validateApiUsage(dryRunLanguage, reply.code);
         apiFirstViolations = violations.slice();
         if (violations.length) {
-          const retryContent = await callTraced('调用模型（接口检查修复）', [
+          const retryContent = await callTraced('Call model (API-check fix)', [
             ...messages,
             {role: 'assistant', content},
             {
@@ -1081,10 +1081,10 @@ export class AiController extends Controller {  constructor(server: Server) {
         }
       }
       traceSteps.push(!apiChecked
-        ? {name: 'Tracer 接口检查', status: 'skipped', detail: changed ? `语言 ${dryRunLanguage} 不做接口检查` : '代码未变——无需检查'}
+        ? {name: 'Tracer API check', status: 'skipped', detail: changed ? `language ${dryRunLanguage} has no API check` : 'Code unchanged — no check needed'}
         : apiFirstViolations.length
-          ? {name: 'Tracer 接口检查', status: 'triggered', detail: `${apiFirstViolations.length} 处违规：${apiFirstViolations.join(' | ').slice(0, 400)}——已发送一轮修复；${apiError ? '违规仍在，回复已附 API 错误' : '修复后的回复已通过'}`}
-          : {name: 'Tracer 接口检查', status: 'ok', detail: '所有 tracer 调用都符合真实库接口'});
+          ? {name: 'Tracer API check', status: 'triggered', detail: `${apiFirstViolations.length} violations: ${apiFirstViolations.join(' | ').slice(0, 400)} — sent one fix round; ${apiError ? 'violations remain, reply carries an API error' : 'fixed reply passed'}`}
+          : {name: 'Tracer API check', status: 'ok', detail: 'All tracer calls match the real library APIs'});
       // Dry-run validation: when the proposal uses the tracer
       // library, actually run it (the same machinery a Build uses)
       // before handing it over - a syntax check cannot see a
@@ -1108,7 +1108,7 @@ export class AiController extends Controller {  constructor(server: Server) {
         let run = await dryRunVisualization(dryRunLanguage, reply.code);
         if (!run.ok) {
           dryRunFirstError = run.error || 'The visualization run failed.';
-          const retryContent = await callTraced('调用模型（试运行修复）', [
+          const retryContent = await callTraced('Call model (dry-run fix)', [
             ...messages,
             {role: 'assistant', content},
             {
@@ -1133,24 +1133,24 @@ export class AiController extends Controller {  constructor(server: Server) {
         }
       }
       traceSteps.push(!dryRunChecked
-        ? {name: '试运行（执行提议代码）', status: 'skipped', detail: !changed ? '代码未变——无需运行' : !['py', 'js', 'java'].includes(dryRunLanguage) ? `语言 ${dryRunLanguage} 不做试运行` : '代码中未提及 tracer / 可视化用法'}
+        ? {name: 'Dry run (execute proposed code)', status: 'skipped', detail: !changed ? 'Code unchanged — no run needed' : !['py', 'js', 'java'].includes(dryRunLanguage) ? `language ${dryRunLanguage} has no dry run` : 'Code does not mention tracers / visualization usage'}
         : dryRunFirstError
-          ? {name: '试运行（执行提议代码）', status: 'triggered', detail: `首次运行失败：${String(dryRunFirstError).split('\n')[0].slice(0, 300)}——已发送一轮修复并重新运行；${runError ? `仍失败：${String(runError).split('\n')[0].slice(0, 300)}` : '修复后的代码可以运行并生成可视化'}`}
-          : {name: '试运行（执行提议代码）', status: 'ok', detail: '提议代码已执行并生成了可用的可视化'});
+          ? {name: 'Dry run (execute proposed code)', status: 'triggered', detail: `First run failed: ${String(dryRunFirstError).split('\n')[0].slice(0, 300)} — sent one fix round and re-ran; ${runError ? `still failing: ${String(runError).split('\n')[0].slice(0, 300)}` : 'fixed code runs and produces a usable visualization'}`}
+          : {name: 'Dry run (execute proposed code)', status: 'ok', detail: 'Proposed code ran and produced a usable visualization'});
       // Check the proposal compiles before the user is asked to review
       // it; a broken proposal is labelled, not silently handed over.
       const syntax = changed ? await checkSyntax(String(language || 'js'), reply.code) : null;
       traceSteps.push(!changed
-        ? {name: '语法检查', status: 'skipped', detail: '代码未变'}
+        ? {name: 'Syntax check', status: 'skipped', detail: 'Code unchanged'}
         : syntax === null
-          ? {name: '语法检查', status: 'skipped', detail: `语言 ${String(language || 'js')} 没有轻量语法检查`}
+          ? {name: 'Syntax check', status: 'skipped', detail: `language ${String(language || 'js')} has no lightweight syntax check`}
           : syntax.ok
-            ? {name: '语法检查', status: 'ok', detail: '提议代码可以正常编译 / 解析'}
-            : {name: '语法检查', status: 'error', detail: String(syntax.error || '语法检查失败').split('\n')[0].slice(0, 300)});
+            ? {name: 'Syntax check', status: 'ok', detail: 'Proposed code compiles / parses cleanly'}
+            : {name: 'Syntax check', status: 'error', detail: String(syntax.error || 'Syntax check failed').split('\n')[0].slice(0, 300)});
       traceSteps.push({
-        name: '回复就绪',
+        name: 'Reply ready',
         status: 'ok',
-        detail: changed ? '已提议代码修改——以逐块 diff 展示给用户接受或拒绝' : '无代码修改——仅解释',
+        detail: changed ? 'Proposed code changes — shown as a per-hunk diff for the user to accept or reject' : 'No code changes — explanation only',
       });
       const trace = buildTrace(content, messages);
       const fullReply = {...reply, changed, partialSuspected, runError: runError || undefined, apiError: apiError || undefined};
@@ -1161,12 +1161,12 @@ export class AiController extends Controller {  constructor(server: Server) {
       const data = error && error.response && error.response.data;
       const upstream = (data && data.error && data.error.message)
         || (data && typeof data.message === 'string' && data.message)
-        || (status === 503 ? '服务方报告模型过载（503，需求过高）' : null);
+        || (status === 503 ? 'The provider reports model overload (503, demand too high)' : null);
       const hint = status === 404
-        ? `——模型 "${usedModel}" 未找到（404）：id 错误或该 API key 无权使用；管理后台 → AI 调用记录 → "列出我的 key 可用的模型" 可查看准确的 id`
+        ? `— Model "${usedModel}" not found (404): bad id, or this API key has no access to it; Admin → AI call log → "List models my key can use" shows the exact id`
         : '';
-      const message = `调用模型失败：${upstream || (error && error.message) || '未知错误'}${hint}${totalAttempts > 1 ? `（已尝试 ${totalAttempts} 次）` : ''}`;
-      traceSteps.push({name: '请求失败', status: 'error', detail: message.slice(0, 600)});
+      const message = `Model call failed: ${upstream || (error && error.message) || 'unknown error'}${hint}${totalAttempts > 1 ? ` (tried ${totalAttempts} times)` : ''}`;
+      traceSteps.push({name: 'Request failed', status: 'error', detail: message.slice(0, 600)});
       logCall({status: 'error', error: message, trace: buildTrace(null, lastSentMessages)} as any);
       return res.status(502).json({message, trace: buildTrace(null, lastSentMessages)});
     }
